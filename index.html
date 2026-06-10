@@ -1,0 +1,535 @@
+```html
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Zen Cosmic: Bintang Jatuh & Lentera Tenang</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap');
+        
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background: #02040a; /* Angkasa luar gelap */
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+
+        /* Glassmorphic Panel Styling */
+        .glass-panel {
+            background: rgba(10, 15, 30, 0.5);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        /* Ambient glow background */
+        .ambient-bg {
+            background: radial-gradient(circle at 50% 50%, rgba(99, 102, 241, 0.06) 0%, rgba(2, 4, 10, 1) 90%);
+        }
+
+        html, body {
+            overflow: hidden;
+            height: 100%;
+            position: fixed;
+            width: 100%;
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-between min-h-screen text-slate-100 p-4 pb-6 overflow-hidden ambient-bg">
+
+    <!-- Header -->
+    <header class="w-full max-w-md flex justify-between items-center z-30">
+        <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-500 to-fuchsia-500 flex items-center justify-center shadow-lg shadow-indigo-500/10">
+                <i data-lucide="sparkles" class="w-5 h-5 text-slate-950 animate-pulse"></i>
+            </div>
+            <div>
+                <h1 class="text-base font-extrabold tracking-tight bg-gradient-to-r from-indigo-300 via-purple-300 to-fuchsia-300 bg-clip-text text-transparent">Zen Cosmic</h1>
+                <p class="text-[9px] text-indigo-400 font-bold tracking-widest">EDISI ULTRA SMOOTH 60FPS</p>
+            </div>
+        </div>
+        
+        <div class="flex items-center gap-2">
+            <!-- Audio Toggle -->
+            <button id="sound-btn" class="w-9 h-9 rounded-xl glass-panel flex items-center justify-center text-indigo-400 border border-indigo-500/10 active:scale-95 transition-all">
+                <i data-lucide="volume-2" id="sound-icon" class="w-4 h-4"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- Interactive Simulation Screen -->
+    <main class="w-full max-w-md flex flex-col items-center justify-center flex-grow my-3 z-20 relative">
+        <!-- Floating Interactive Canvas -->
+        <div class="w-full aspect-[4/5] glass-panel rounded-[2rem] p-1 shadow-2xl relative overflow-hidden border border-slate-900">
+            
+            <!-- Beautiful instructional hint that fades out -->
+            <div id="hint-overlay" class="absolute inset-0 flex flex-col items-center justify-center text-center p-8 pointer-events-none z-30 transition-opacity duration-1000">
+                <div class="w-16 h-16 rounded-full bg-indigo-500/5 flex items-center justify-center mb-4 border border-indigo-500/20 animate-pulse">
+                    <i data-lucide="sparkles" class="w-6 h-6 text-indigo-400"></i>
+                </div>
+                <h2 class="text-sm font-semibold text-slate-200">Sentuh atau Usap Layar</h2>
+                <p class="text-xs text-slate-400 mt-2 max-w-[240px] mx-auto leading-relaxed">Nikmati pertunjukan bintang jatuh warna-warni yang mengalir sangat mulus tanpa lag sedikit pun.</p>
+            </div>
+
+            <!-- Canvas Engine -->
+            <canvas id="fluid-canvas" class="w-full h-full rounded-[1.8rem] cursor-pointer touch-none block"></canvas>
+        </div>
+    </main>
+
+    <!-- Controls & Info -->
+    <footer class="w-full max-w-md flex flex-col items-center gap-3 z-30">
+        <!-- Interactions menu -->
+        <div class="w-full flex justify-between gap-2.5">
+            <button id="clear-btn" class="flex-1 py-3 px-4 rounded-xl bg-slate-950/60 border border-slate-900 hover:bg-slate-900/60 text-slate-300 font-semibold text-xs flex items-center justify-center gap-1.5 active:scale-95 transition-all">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5 text-slate-400"></i>
+                Bersihkan Langit
+            </button>
+            <button id="gravity-btn" class="flex-1 py-3 px-4 rounded-xl bg-slate-950/60 border border-slate-900 hover:bg-slate-900/60 text-slate-300 font-semibold text-xs flex items-center justify-center gap-1.5 active:scale-95 transition-all">
+                <i data-lucide="compass" class="w-3.5 h-3.5 text-slate-400" id="grav-icon"></i>
+                <span id="grav-text">Gravitasi Aktif</span>
+            </button>
+        </div>
+
+        <p class="text-[10px] text-slate-500 text-center italic tracking-wide">
+            Coba ketuk layar berulang kali secara cepat untuk mendengarkan alunan melodi indah.
+        </p>
+    </footer>
+
+    <!-- Anti-Crackling Sound Synthesizer with Safe Gain Scaling & Interpolation -->
+    <script>
+        class SafeSoundEngine {
+            constructor() {
+                this.ctx = null;
+                this.enabled = true;
+                // Soft, warm Kalimba scale frequencies (F Major Pentatonic)
+                this.pentatonic = [174.61, 196.00, 220.00, 261.63, 293.66, 329.63, 349.23, 392.00, 440.00, 523.25, 587.33, 659.25, 698.46];
+                this.activeOscillators = [];
+            }
+
+            init() {
+                if (!this.ctx) {
+                    this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            toggle() {
+                this.enabled = !this.enabled;
+                if (this.enabled) this.init();
+                return this.enabled;
+            }
+
+            // Synthesize velvet-soft warm chime (No clicking, no clipping)
+            playWaterChime(index) {
+                if (!this.enabled) return;
+                this.init();
+
+                const now = this.ctx.currentTime;
+                const freq = this.pentatonic[index % this.pentatonic.length];
+
+                // Create Audio Nodes
+                const osc = this.ctx.createOscillator();
+                const gainNode = this.ctx.createGain();
+                const filter = this.ctx.createBiquadFilter();
+
+                // Sine wave ensures perfect pure fundamental frequency (extremely speaker-safe)
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(freq, now);
+
+                // Deep low-pass filter to block any harsh high-frequency noise or clipping artifacts
+                filter.type = 'lowpass';
+                filter.frequency.setValueAtTime(650, now); // Saring frekuensi lebih rendah agar super lembut
+                filter.Q.setValueAtTime(2, now);
+
+                // Attack and Decay Envelope (Prevents instant popping/clicking at start/end)
+                gainNode.gain.setValueAtTime(0, now);
+                // Soft attack ramp (45ms) - completely eliminates speaker clicks
+                gainNode.gain.linearRampToValueAtTime(0.12, now + 0.045);
+                // Beautiful organic decay over 1.6 seconds (ASMR style)
+                gainNode.gain.exponentialRampToValueAtTime(0.0001, now + 1.4);
+
+                osc.connect(filter);
+                filter.connect(gainNode);
+                gainNode.connect(this.ctx.destination);
+
+                osc.start(now);
+                osc.stop(now + 1.6);
+
+                // Keep track of active audio triggers for safety
+                this.activeOscillators.push({ osc, gainNode, stopTime: now + 1.6 });
+                this.cleanupActive();
+            }
+
+            cleanupActive() {
+                const now = this.ctx.currentTime;
+                this.activeOscillators = this.activeOscillators.filter(item => item.stopTime > now);
+            }
+        }
+
+        const sound = new SafeSoundEngine();
+    </script>
+
+    <!-- Physics & Fluids Engine (Optimized for High Frame Rates) -->
+    <script>
+        const canvas = document.getElementById('fluid-canvas');
+        const ctx = canvas.getContext('2d');
+        const hintOverlay = document.getElementById('hint-overlay');
+
+        // Configs & Limits to prevent browser memory bloat
+        let particles = [];
+        let starDusts = []; 
+        let ripples = [];
+        let gravityEnabled = true;
+        let globalHue = Math.floor(Math.random() * 360); 
+
+        const MAX_PARTICLES = 70; // Hard cap for active stars
+        const MAX_STARDUST = 100;  // Hard cap for sparkle trail
+        const MAX_RIPPLES = 6;    // Hard cap for water ripples
+
+        // Resize Canvas safely matching responsive aspect ratios
+        function resize() {
+            const rect = canvas.getBoundingClientRect();
+            canvas.width = rect.width * (window.devicePixelRatio || 1);
+            canvas.height = rect.height * (window.devicePixelRatio || 1);
+            ctx.scale(window.devicePixelRatio || 1, window.devicePixelRatio || 1);
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        // 2D Ripple Class (Optimized without blur)
+        class WaterRipple {
+            constructor(x, y, hue) {
+                this.x = x;
+                this.y = y;
+                this.hue = hue;
+                this.radius = 1;
+                this.maxRadius = Math.random() * 50 + 80;
+                this.opacity = 0.8;
+                this.speed = 2.5;
+            }
+
+            update() {
+                this.radius += this.speed;
+                this.opacity = 0.8 - (this.radius / this.maxRadius);
+            }
+
+            draw(context) {
+                if (this.opacity <= 0) return;
+                context.save();
+                context.globalAlpha = this.opacity;
+                context.strokeStyle = `hsla(${this.hue}, 80%, 70%, 0.4)`;
+                context.lineWidth = 1.5;
+                context.beginPath();
+                context.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                context.stroke();
+                context.restore();
+            }
+        }
+
+        // Tiny Sparkles - Optimized performance (Simple drawing block)
+        class StarDust {
+            constructor(x, y, hue) {
+                this.x = x;
+                this.y = y;
+                this.vx = (Math.random() - 0.5) * 1.0;
+                this.vy = (Math.random() - 0.5) * 1.0;
+                this.size = Math.random() * 1.8 + 0.8;
+                this.hue = hue + (Math.random() - 0.5) * 20; 
+                this.life = 1.0;
+                this.decay = Math.random() * 0.03 + 0.02; // Quick fade
+            }
+
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.life -= this.decay;
+            }
+
+            draw(context) {
+                if (this.life <= 0) return;
+                context.save();
+                context.globalAlpha = this.life;
+                context.fillStyle = `hsl(${this.hue}, 95%, 85%)`;
+                context.beginPath();
+                context.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                context.fill();
+                context.restore();
+            }
+        }
+
+        // Fluid Particle Class - Optimized with instant vector trails instead of history array mapping
+        class FluidParticle {
+            constructor(x, y, vx, vy, hue) {
+                this.x = x;
+                this.y = y;
+                // Store previous coordinates of the exact previous frame to draw the line trail
+                this.px = x;
+                this.py = y;
+                this.vx = vx;
+                this.vy = vy;
+                this.radius = Math.random() * 3 + 4; // Slim and sleek star head
+                this.friction = 0.97;
+                this.life = 1.0;
+                this.decay = Math.random() * 0.005 + 0.004; 
+                this.hue = hue;
+            }
+
+            update(width, height) {
+                // Keep track of current positions before applying physics
+                this.px = this.x;
+                this.py = this.y;
+
+                // Apply Gravity if enabled
+                if (gravityEnabled) {
+                    this.vy += 0.15; 
+                }
+
+                this.vx *= this.friction;
+                this.vy *= this.friction;
+
+                this.x += this.vx;
+                this.y += this.vy;
+
+                this.life -= this.decay;
+
+                // Spawns stardust with strict throttling to prevent lagging
+                if (Math.random() < 0.3 && starDusts.length < MAX_STARDUST) {
+                    starDusts.push(new StarDust(this.x, this.y, this.hue));
+                }
+
+                // Smooth Screen Boundaries Bounce (Silently bounce)
+                const buffer = this.radius;
+                if (this.x < buffer) {
+                    this.x = buffer;
+                    this.vx *= -0.7;
+                } else if (this.x > width - buffer) {
+                    this.x = width - buffer;
+                    this.vx *= -0.7;
+                }
+
+                if (this.y < buffer) {
+                    this.y = buffer;
+                    this.vy *= -0.7;
+                } else if (this.y > height - buffer) {
+                    this.y = height - buffer;
+                    this.vy *= -0.7; 
+                }
+            }
+
+            draw(context) {
+                context.save();
+                context.globalAlpha = this.life;
+                
+                // 1. Draw Simulated Comet Glow Tail using an instant thick line connector
+                context.strokeStyle = `hsla(${this.hue}, 95%, 70%, 0.4)`;
+                context.lineWidth = this.radius * 2.2;
+                context.lineCap = 'round';
+                context.beginPath();
+                context.moveTo(this.px, this.py);
+                context.lineTo(this.x, this.y);
+                context.stroke();
+
+                // 2. Inner Core - drawing a smaller bright line inside to create the glowing effect
+                context.strokeStyle = '#ffffff';
+                context.lineWidth = this.radius * 0.9;
+                context.beginPath();
+                context.moveTo(this.px, this.py);
+                context.lineTo(this.x, this.y);
+                context.stroke();
+
+                context.restore();
+            }
+        }
+
+        // Handle Tap/Drag Mechanics
+        let lastX = 0, lastY = 0;
+        let isInteracting = false;
+
+        function triggerSpawn(clientX, clientY, isFirstContact) {
+            const rect = canvas.getBoundingClientRect();
+            const posX = clientX - rect.left;
+            const posY = clientY - rect.top;
+
+            // Fade instructional hint upon interaction
+            if (hintOverlay.style.opacity !== '0') {
+                hintOverlay.style.opacity = '0';
+            }
+
+            // Ganti warna secara dinamis tiap kali layar disentuh/ditekan!
+            if (isFirstContact) {
+                globalHue = (globalHue + 60 + Math.floor(Math.random() * 180)) % 360;
+            } else {
+                globalHue = (globalHue + 0.8) % 360;
+            }
+
+            // Convert position ratio to sound scale index (Y axis)
+            const yRatio = 1 - (posY / rect.height);
+            const noteIndex = Math.floor(yRatio * sound.pentatonic.length);
+
+            // Play warm sound
+            if (isFirstContact) {
+                sound.playWaterChime(noteIndex);
+                if (ripples.length < MAX_RIPPLES) {
+                    ripples.push(new WaterRipple(posX, posY, globalHue));
+                }
+            } else if (Math.random() < 0.12) {
+                // Throttled drawing sound to keep it relaxing
+                sound.playWaterChime(noteIndex);
+            }
+
+            // Launch fluid particles with velocity pointing from dragging route
+            const speedX = isFirstContact ? (Math.random() - 0.5) * 8 : (posX - lastX) * 0.6;
+            const speedY = isFirstContact ? (Math.random() - 0.5) * 8 : (posY - lastY) * 0.6;
+
+            // Cap velocity safely
+            const cappedVX = Math.max(-14, Math.min(14, speedX));
+            const cappedVY = Math.max(-14, Math.min(14, speedY));
+
+            const count = isFirstContact ? 12 : 2; // Reduced slightly for massive performance gains
+            for (let i = 0; i < count; i++) {
+                if (particles.length >= MAX_PARTICLES) {
+                    // Instantly recycle/expire oldest particles to keep frame rate locked
+                    particles.shift();
+                }
+
+                const spreadX = (Math.random() - 0.5) * 12;
+                const spreadY = (Math.random() - 0.5) * 12;
+                particles.push(new FluidParticle(
+                    posX + spreadX, 
+                    posY + spreadY, 
+                    cappedVX + (Math.random() - 0.5) * 4, 
+                    cappedVY + (Math.random() - 0.5) * 4,
+                    globalHue
+                ));
+            }
+
+            lastX = posX;
+            lastY = posY;
+        }
+
+        // Mouse listeners
+        canvas.addEventListener('mousedown', (e) => {
+            isInteracting = true;
+            triggerSpawn(e.clientX, e.clientY, true);
+        });
+
+        canvas.addEventListener('mousemove', (e) => {
+            if (!isInteracting) return;
+            triggerSpawn(e.clientX, e.clientY, false);
+        });
+
+        window.addEventListener('mouseup', () => { isInteracting = false; });
+
+        // Touch listeners (Mobile friendly dragging)
+        canvas.addEventListener('touchstart', (e) => {
+            isInteracting = true;
+            if (e.touches.length === 1) {
+                triggerSpawn(e.touches[0].clientX, e.touches[0].clientY, true);
+            }
+            e.preventDefault();
+        }, { passive: false });
+
+        canvas.addEventListener('touchmove', (e) => {
+            if (!isInteracting) return;
+            if (e.touches.length === 1) {
+                triggerSpawn(e.touches[0].clientX, e.touches[0].clientY, false);
+            }
+            e.preventDefault();
+        }, { passive: false });
+
+        window.addEventListener('touchend', () => { isInteracting = false; });
+
+        // Main Rendering Loop
+        function loop() {
+            const w = canvas.clientWidth;
+            const h = canvas.clientHeight;
+
+            // Black space overlay creating natural fading trails behind moving stars
+            ctx.fillStyle = 'rgba(2, 4, 10, 0.22)'; 
+            ctx.fillRect(0, 0, w, h);
+
+            // Draw Ripples
+            ripples = ripples.filter(r => r.opacity > 0);
+            for (let i = 0; i < ripples.length; i++) {
+                ripples[i].update();
+                ripples[i].draw(ctx);
+            }
+
+            // Draw and update twinkling star dust
+            starDusts = starDusts.filter(sd => sd.life > 0);
+            for (let i = 0; i < starDusts.length; i++) {
+                starDusts[i].update();
+                starDusts[i].draw(ctx);
+            }
+
+            // Draw & Simulate Cosmic Shooting Stars
+            particles = particles.filter(p => p.life > 0);
+            for (let i = 0; i < particles.length; i++) {
+                particles[i].update(w, h);
+                particles[i].draw(ctx);
+            }
+
+            requestAnimationFrame(loop);
+        }
+        
+        // Start Loop
+        requestAnimationFrame(loop);
+
+        // Control Panel Handlers
+        const soundBtn = document.getElementById('sound-btn');
+        const soundIcon = document.getElementById('sound-icon');
+        const clearBtn = document.getElementById('clear-btn');
+        const gravityBtn = document.getElementById('gravity-btn');
+        const gravIcon = document.getElementById('grav-icon');
+        const gravText = document.getElementById('grav-text');
+
+        // Mute/Unmute
+        soundBtn.addEventListener('click', () => {
+            const active = sound.toggle();
+            if (active) {
+                soundIcon.setAttribute('data-lucide', 'volume-2');
+                soundBtn.classList.remove('bg-rose-500/10', 'text-rose-400', 'border-rose-500/20');
+                soundBtn.classList.add('text-indigo-400', 'border-indigo-500/10');
+            } else {
+                soundIcon.setAttribute('data-lucide', 'volume-x');
+                soundBtn.classList.remove('text-indigo-400', 'border-indigo-500/10');
+                soundBtn.classList.add('bg-rose-500/10', 'text-rose-400', 'border-rose-500/20');
+            }
+            lucide.createIcons();
+        });
+
+        // Clean Canvas
+        clearBtn.addEventListener('click', () => {
+            particles = [];
+            starDusts = [];
+            ripples = [];
+            sound.playWaterChime(1);
+        });
+
+        // Gravity switch (falling meteor vs space floating nebula)
+        gravityBtn.addEventListener('click', () => {
+            gravityEnabled = !gravityEnabled;
+            if (gravityEnabled) {
+                gravIcon.setAttribute('data-lucide', 'compass');
+                gravText.innerText = "Gravitasi Aktif";
+                gravityBtn.classList.remove('opacity-60');
+            } else {
+                gravIcon.setAttribute('data-lucide', 'anchor');
+                gravText.innerText = "Fisika Mengambang";
+                gravityBtn.classList.add('opacity-60');
+            }
+            sound.playWaterChime(2);
+            lucide.createIcons();
+        });
+    </script>
+</body>
+</html>
+
+```
